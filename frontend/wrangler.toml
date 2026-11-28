@@ -1,3 +1,6 @@
-name = "smart-grocery-shop"
+name = "smart-grocery-shop-app"
 compatibility_date = "2026-01-01"
 pages_build_output_dir = "dist"
+
+[vars]
+VITE_API_URL = "https://smart-grocery-backend-9m4f.onrender.com"
