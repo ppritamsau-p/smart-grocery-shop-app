@@ -1,4 +1,4 @@
-import { Router, type Request } from 'express';
+import { Router, type NextFunction, type Request, type Response } from 'express';
 import { env } from '../config/env.js';
 import { prisma, toNumber } from '../lib/prisma.js';
 import { parseWhatsAppOrderText, verifyMetaWebhookSignature } from '../lib/whatsapp.js';
@@ -11,7 +11,7 @@ interface RawBodyRequest extends Request {
 }
 
 // Meta WhatsApp Cloud API verification handshake
-webhooksRouter.get('/whatsapp', async (req, res, next) => {
+webhooksRouter.get('/whatsapp', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const mode = req.query['hub.mode'];
     const token = req.query['hub.verify_token'];
@@ -32,7 +32,7 @@ webhooksRouter.get('/whatsapp', async (req, res, next) => {
 });
 
 // Receives WhatsApp Cloud API messages and creates NEW (unconfirmed!) orders
-webhooksRouter.post('/whatsapp', async (req: RawBodyRequest, res, next) => {
+webhooksRouter.post('/whatsapp', async (req: RawBodyRequest, res: Response, next: NextFunction) => {
   try {
     const signature = req.header('x-hub-signature-256');
     if (!verifyMetaWebhookSignature(req.rawBody, signature, env.whatsappAppSecret)) {

@@ -35,7 +35,7 @@ async function main() {
     parsed = new URL(urlString);
   } catch {
     console.error(`Error: Invalid URL "${urlString}". Must be a full http:// or https:// URL.`);
-    process.exit(1);
+    return process.exit(1);
   }
 
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
