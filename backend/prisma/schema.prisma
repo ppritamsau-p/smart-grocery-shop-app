@@ -1,0 +1,174 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ProductUnit {
+  kg
+  gram
+  litre
+  ml
+  packet
+  piece
+}
+
+enum StockChangeType {
+  INITIAL
+  RESTOCK
+  MANUAL_ADJUSTMENT
+  ORDER_CONFIRMED
+  ORDER_CANCELLED
+  RETURN
+}
+
+enum OrderSource {
+  WEBSITE
+  WHATSAPP
+  WHATSAPP_WEBHOOK
+  ADMIN_MANUAL
+}
+
+enum OrderStatus {
+  NEW
+  CONFIRMED
+  PREPARING
+  READY_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  PARTIAL
+  REFUNDED
+}
+
+model AdminUser {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         String   @default("ADMIN")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model ShopSettings {
+  id                         Int      @id @default(1)
+  shopName                   String   @default("GreenBasket Smart Grocery")
+  tagline                    String   @default("Fresh groceries, honest prices, direct from our store")
+  whatsappNumber             String   @default("")
+  phone                      String   @default("")
+  address                    String   @default("")
+  gstNumber                  String   @default("")
+  currencySymbol             String   @default("₹")
+  liveWebsiteUrl             String   @default("")
+  whatsappWebhookVerifyToken String   @default("")
+  updatedAt                  DateTime @updatedAt
+}
+
+model Product {
+  id                String         @id @default(cuid())
+  name              String
+  imageUrl          String?
+  category          String
+  brand             String
+  unit              ProductUnit
+  purchasePrice     Decimal        @db.Decimal(12, 2)
+  sellingPrice      Decimal        @db.Decimal(12, 2)
+  availableQuantity Decimal        @db.Decimal(12, 3)
+  minStockAlert     Decimal        @db.Decimal(12, 3)
+  description       String         @default("")
+  isActive          Boolean        @default(true)
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  stockHistories    StockHistory[]
+  orderItems        OrderItem[]
+
+  @@index([category])
+  @@index([isActive])
+  @@index([name])
+}
+
+model StockHistory {
+  id             String          @id @default(cuid())
+  productId      String
+  product        Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  changeType     StockChangeType
+  quantityChange Decimal         @db.Decimal(12, 3)
+  previousQty    Decimal         @db.Decimal(12, 3)
+  newQty         Decimal         @db.Decimal(12, 3)
+  reason         String          @default("")
+  orderId        String?
+  order          Order?          @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  createdBy      String          @default("admin")
+  createdAt      DateTime        @default(now())
+
+  @@index([productId, createdAt])
+  @@index([orderId])
+}
+
+model Order {
+  id              String               @id @default(cuid())
+  orderNumber     String               @unique
+  invoiceNumber   String               @unique
+  customerName    String
+  customerPhone   String               @default("")
+  customerAddress String               @default("")
+  source          OrderSource          @default(WEBSITE)
+  status          OrderStatus          @default(NEW)
+  paymentMethod   String               @default("Cash on Delivery")
+  paymentStatus   PaymentStatus        @default(PENDING)
+  subtotal        Decimal              @db.Decimal(12, 2)
+  discount        Decimal              @db.Decimal(12, 2) @default(0)
+  grandTotal      Decimal              @db.Decimal(12, 2)
+  stockDeducted   Boolean              @default(false)
+  whatsappRawText String?
+  notes           String               @default("")
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+  confirmedAt     DateTime?
+  deliveredAt     DateTime?
+  items           OrderItem[]
+  statusHistory   OrderStatusHistory[]
+  stockHistories  StockHistory[]
+
+  @@index([status, createdAt])
+  @@index([createdAt])
+}
+
+model OrderItem {
+  id            String   @id @default(cuid())
+  orderId       String
+  order         Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId     String?
+  product       Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  productName   String
+  brand         String   @default("")
+  unit          String
+  quantity      Decimal  @db.Decimal(12, 3)
+  purchasePrice Decimal  @db.Decimal(12, 2)
+  unitPrice     Decimal  @db.Decimal(12, 2)
+  lineTotal     Decimal  @db.Decimal(12, 2)
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+model OrderStatusHistory {
+  id         String       @id @default(cuid())
+  orderId    String
+  order      Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  fromStatus OrderStatus?
+  toStatus   OrderStatus
+  note       String       @default("")
+  changedBy  String       @default("system")
+  createdAt  DateTime     @default(now())
+
+  @@index([orderId, createdAt])
+}
